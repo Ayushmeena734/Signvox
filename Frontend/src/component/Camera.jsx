@@ -139,17 +139,33 @@ function Camera({ onPrediction }) {
 
       const result = await predictSign(mirroredLandmarks);
 
-      historyRef.current.push(result.sign);
+      historyRef.current.push(result.sign || "");
       if (historyRef.current.length > 6) {
         historyRef.current.shift();
       }
 
-      const helloCount = historyRef.current.filter((s) => s === "HELLO").length;
-      const isHello = helloCount >= 3;
-      isHelloActiveRef.current = isHello;
+      // Count frequency of every non-empty sign in the last 6 predictions
+      const counts = {};
+      for (const s of historyRef.current) {
+        if (!s) continue;
+        counts[s] = (counts[s] || 0) + 1;
+      }
 
-      if (isHello) {
-        onPrediction?.("HELLO", result.confidence);
+      let detectedSign = "";
+      let maxCount = 0;
+      for (const [signName, count] of Object.entries(counts)) {
+        if (count > maxCount) {
+          maxCount = count;
+          detectedSign = signName;
+        }
+      }
+
+      // Require at least 3 matches out of last 6 frames for stability
+      const isSignActive = maxCount >= 3;
+      isHelloActiveRef.current = isSignActive;
+
+      if (isSignActive) {
+        onPrediction?.(detectedSign, result.confidence);
       } else {
         onPrediction?.("", result.confidence);
       }

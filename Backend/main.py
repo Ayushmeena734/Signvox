@@ -26,7 +26,7 @@ app.add_middleware(
 )
 
 # --------------------------------
-# 2. Load Trained HELLO Model
+# 2. Load Trained Multi-Class Model
 # --------------------------------
 
 BASE_DIR = Path(__file__).resolve().parent
@@ -36,9 +36,9 @@ saved_data = joblib.load(MODEL_FILE)
 model = saved_data["model"]
 feature_columns = saved_data["feature_columns"]
 class_labels = list(model.classes_)
-hello_index = class_labels.index("HELLO")
 
-CONFIDENCE_THRESHOLD = 0.75
+CONFIDENCE_THRESHOLD = 0.70
+IGNORE_LABELS = {"NOT_HELLO", "NONE", "NEUTRAL"}
 
 
 # --------------------------------
@@ -90,7 +90,14 @@ def normalize_landmarks(points: List[LandmarkPoint]):
 
 @app.get("/")
 def home():
-    return {"message": "Welcome to SignVox Backend!"}
+    return {
+        "message": "Welcome to SignVox Backend!",
+        "supported_signs": [
+            lbl.replace("_", " ")
+            for lbl in class_labels
+            if lbl not in IGNORE_LABELS
+        ],
+    }
 
 
 @app.get("/test")
@@ -108,12 +115,17 @@ def predict(payload: LandmarksRequest):
 
         input_data = pd.DataFrame([normalized], columns=feature_columns)
         probabilities = model.predict_proba(input_data)[0]
-        hello_confidence = float(probabilities[hello_index])
-        confidence_percent = round(hello_confidence * 100)
 
-        if hello_confidence >= CONFIDENCE_THRESHOLD:
+        best_index = int(probabilities.argmax())
+        best_label = str(class_labels[best_index]).upper()
+        best_confidence = float(probabilities[best_index])
+        confidence_percent = round(best_confidence * 100)
+
+        print(f"PREDICT -> {best_label} ({confidence_percent}%)")
+
+        if best_label not in IGNORE_LABELS and best_confidence >= CONFIDENCE_THRESHOLD:
             return {
-                "sign": "HELLO",
+                "sign": best_label.replace("_", " "),
                 "confidence": confidence_percent,
             }
 

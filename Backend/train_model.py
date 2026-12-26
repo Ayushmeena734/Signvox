@@ -1,4 +1,3 @@
-
 import pandas as pd
 import numpy as np
 import joblib
@@ -31,8 +30,18 @@ print("Loading dataset...")
 
 df = pd.read_csv(CSV_FILE)
 
+# Clean labels just in case of extra spaces
+df["label"] = df["label"].astype(str).str.strip().str.upper()
+
+labels_list = sorted(df["label"].unique().tolist())
+all_labels_set = set(labels_list)
+
 print("Dataset shape:", df.shape)
 print("Labels:", df["label"].value_counts().to_dict())
+print("Detected classes:", labels_list)
+
+if len(labels_list) < 2:
+    raise ValueError("Need at least 2 distinct sign labels to train a model.")
 
 
 # --------------------------------
@@ -51,7 +60,7 @@ groups = df["sample_id"]
 
 
 # --------------------------------
-# 4. Split by Recording
+# 4. Split by Recording (Dynamic Multi-Class)
 # --------------------------------
 
 splitter = GroupShuffleSplit(
@@ -69,15 +78,17 @@ for candidate_train, candidate_test in splitter.split(X, y, groups):
     test_labels = set(y.iloc[candidate_test])
 
     if (
-        train_labels == {"HELLO", "NOT_HELLO"}
-        and test_labels == {"HELLO", "NOT_HELLO"}
+        train_labels == all_labels_set
+        and test_labels == all_labels_set
     ):
         train_indices = candidate_train
         test_indices = candidate_test
         break
 
 if train_indices is None:
-    raise ValueError("Could not create a split containing both labels.")
+    raise ValueError(
+        f"Could not create a split containing all labels: {labels_list}"
+    )
 
 X_train = X.iloc[train_indices]
 X_test = X.iloc[test_indices]
@@ -108,24 +119,25 @@ model.fit(X_train, y_train)
 
 predictions = model.predict(X_test)
 
-print("\nAccuracy:", accuracy_score(y_test, predictions))
+print("\nAccuracy:", round(accuracy_score(y_test, predictions) * 100, 2), "%")
 
 print("\nClassification Report:")
 print(
     classification_report(
         y_test,
         predictions,
-        labels=["HELLO", "NOT_HELLO"],
+        labels=labels_list,
         zero_division=0
     )
 )
 
 print("\nConfusion Matrix:")
+print("Order:", labels_list)
 print(
     confusion_matrix(
         y_test,
         predictions,
-        labels=["HELLO", "NOT_HELLO"]
+        labels=labels_list
     )
 )
 
@@ -138,7 +150,7 @@ joblib.dump(
     {
         "model": model,
         "feature_columns": feature_columns,
-        "labels": ["HELLO", "NOT_HELLO"]
+        "labels": labels_list
     },
     MODEL_FILE
 )
