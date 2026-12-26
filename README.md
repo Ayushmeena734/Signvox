@@ -37,12 +37,10 @@ Signvox/
 ├── Backend/
 │   ├── dataset/
 │   │   ├── signvox_dataset.csv
-│   │   ├── amrita_slr_landmarks.csv
-│   │   └── amrita_slr_extraction_report.csv
+│   │   
 │   ├── models/
 │   │   └── hello_detector.pkl
 │   ├── collect_data.py          # Webcam tool to record 30-frame normalized gesture samples
-│   ├── extract_landmarks.py     # Batch landmark extractor for external sign videos
 │   ├── hand_detection.py        # Standalone MediaPipe hand-tracking test script
 │   ├── hand_landmarker.task     # MediaPipe HandLandmarker model asset
 │   ├── main.py                  # FastAPI server (/test, /predict)
